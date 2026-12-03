@@ -1,0 +1,25 @@
+name: Build Android widget
+on:
+  push:
+    paths: ["android/**", ".github/workflows/android.yml"]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17" }
+      - uses: gradle/actions/setup-gradle@v3
+        with: { gradle-version: "8.7" }
+      - name: Build APK
+        working-directory: android
+        run: gradle assembleRelease --no-daemon
+      - name: Publish APK as release
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          cp android/app/build/outputs/apk/release/app-release.apk hourly-widget.apk
+          gh release delete widget -y --cleanup-tag || true
+          gh release create widget hourly-widget.apk --title "Hourly widget (build ${{ github.run_number }})" --notes "Download hourly-widget.apk on your phone and install it."
