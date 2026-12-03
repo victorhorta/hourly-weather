@@ -33,6 +33,13 @@
   .bw{height:40px;display:flex;align-items:flex-end}
   svg.g{position:absolute;left:0;pointer-events:none}
   svg.g text{fill:#e8eaed;font:600 12px system-ui,Roboto,sans-serif;text-anchor:middle;font-variant-numeric:tabular-nums}
+  #place{cursor:pointer}
+  #place::after{content:" ▾";color:#5f6368;font-size:12px}
+  #pick{display:none;position:fixed;inset:0;background:#000a;z-index:9;align-items:flex-start;justify-content:center;padding:60px 12px}
+  .pk{background:#1c2029;border-radius:14px;padding:12px;width:100%;max-width:420px}
+  .gps{width:100%;margin:0 0 10px;background:#8ab4f8;color:#0f1115;font-weight:600;padding:10px}
+  #q{width:100%;padding:10px;border-radius:8px;border:1px solid #2a2f3a;background:#0f1115;color:#e8eaed;font:inherit}
+  .ri{padding:10px 4px;border-bottom:1px solid #2a2f3a;font-size:13px;color:#e8eaed}
   #school{display:flex;gap:8px;padding:4px 16px 12px}
   .sw{flex:1;background:#1c2029;border-radius:12px;padding:10px 12px}
   .sl{font-size:11px;color:#9aa0a6;letter-spacing:.04em}
@@ -43,7 +50,14 @@
 </style>
 </head>
 <body>
-<header><div><div id="place">Locating…</div><div id="day" style="font-size:12px;color:#8ab4f8;margin-top:3px"></div></div><div id="now"></div></header>
+<header><div><div id="place" onclick="openPicker()">📍 Locating…</div><div id="day" style="font-size:12px;color:#8ab4f8;margin-top:3px"></div></div><div id="now"></div></header>
+<div id="pick" onclick="if(event.target===this)closePicker()">
+  <div class="pk">
+    <button class="gps" onclick="useGps()">📍 Use my current location</button>
+    <input id="q" placeholder="Or type a neighborhood, address or city" oninput="search()" autocomplete="off">
+    <div id="res"></div>
+  </div>
+</div>
 <div id="school"></div>
 <div id="list"><div id="msg">Loading forecast…</div></div>
 <script>
@@ -91,19 +105,25 @@ function render(d, place){
   $('list').onscroll=()=>{$('day').textContent=days[Math.min(n-1,Math.floor(($('list').scrollLeft+W)/W))];};
   $('list').scrollLeft=Math.max(0,(cur-start)*W-W);
   $('list').onscroll();
-  $('place').textContent=place||'Current location';
+  $('place').innerHTML=place||'Current location';
   $('now').textContent='Updated '+new Date(d._ts||now).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
 }
 
-async function load(lat,lon){
-  // Open-Meteo returns local time strings without zone; using timezone=auto + parsing as local works since phone is in that zone.
-  const u=`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&hourly=temperature_2m,precipitation_probability,weather_code,is_day&timezone=auto&forecast_days=3`;
-  const d=await (await fetch(u)).json(); d._ts=Date.now();
-  let place='';
+const PICK='hw-pick'; // null = live GPS, else {lat,lon,name}
+async function placeName(lat,lon){
   try{
-    const g=await (await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&zoom=10&lat=${lat}&lon=${lon}`)).json();
-    const a=g.address||{}; place=a.city||a.town||a.village||a.suburb||a.county||'';
-  }catch(e){}
+    const g=await (await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&zoom=17&lat=${lat}&lon=${lon}`)).json();
+    const a=g.address||{};
+    const near=a.neighbourhood||a.quarter||a.suburb||a.city_district||a.hamlet||a.road||'';
+    const city=a.city||a.town||a.village||a.municipality||a.county||'';
+    return [near,city].filter((x,i,arr)=>x&&arr.indexOf(x)===i).join(', ');
+  }catch(e){return '';}
+}
+async function load(lat,lon,fixedName,acc){
+  const u=`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&hourly=temperature_2m,precipitation_probability,weather_code,is_day&timezone=auto&forecast_days=3`;
+  const [d,nm]=await Promise.all([fetch(u).then(r=>r.json()),fixedName?Promise.resolve(fixedName):placeName(lat,lon)]);
+  d._ts=Date.now();
+  const place=(fixedName?'📌 ':'📍 ')+(nm||`${lat}, ${lon}`)+(acc?` <span style="color:#5f6368;font-weight:400;font-size:11px">±${acc}m</span>`:'');
   localStorage.setItem(CACHE,JSON.stringify({d,place,lat,lon}));
   render(d,place);
 }
@@ -113,11 +133,37 @@ function fail(m){ $('list').innerHTML=`<div id="msg">${m}<br><button onclick="st
 function start(){
   const c=JSON.parse(localStorage.getItem(CACHE)||'null');
   if(c) render(c.d,c.place);           // instant view from cache
-  if(!navigator.geolocation){ c?load(c.lat,c.lon):fail('Location not supported'); return; }
+  const pick=JSON.parse(localStorage.getItem(PICK)||'null');
+  if(pick){ load(pick.lat,pick.lon,pick.name).catch(()=>c||fail('Could not load forecast')); return; }
+  if(!navigator.geolocation){ fail('Location not supported'); return; }
   navigator.geolocation.getCurrentPosition(
-    p=>load(p.coords.latitude.toFixed(3),p.coords.longitude.toFixed(3)).catch(()=>c||fail('Could not load forecast')),
-    ()=>c?load(c.lat,c.lon).catch(()=>{}):fail('Allow location access to see your forecast'),
-    {enableHighAccuracy:false,timeout:10000,maximumAge:15*60e3});
+    p=>load(p.coords.latitude.toFixed(5),p.coords.longitude.toFixed(5),null,Math.round(p.coords.accuracy)).catch(()=>c||fail('Could not load forecast')),
+    ()=>c?load(c.lat,c.lon).catch(()=>{}):fail('Allow location access, or tap the place name to type a location'),
+    {enableHighAccuracy:true,timeout:15000,maximumAge:5*60e3});
+}
+
+// Location picker
+function openPicker(){ $('pick').style.display='flex'; $('q').value=''; $('res').innerHTML=''; $('q').focus(); }
+function closePicker(){ $('pick').style.display='none'; }
+function useGps(){ localStorage.removeItem(PICK); closePicker(); $('place').textContent='📍 Locating…'; start(); }
+let qt;
+function search(){
+  clearTimeout(qt); const q=$('q').value.trim(); if(q.length<3){$('res').innerHTML='';return;}
+  qt=setTimeout(async()=>{
+    try{
+      const r=await (await fetch(`https://nominatim.openstreetmap.org/search?format=json&addressdetails=1&limit=6&q=${encodeURIComponent(q)}`)).json();
+      window._res=r;
+      $('res').innerHTML=r.length?r.map((x,i)=>`<div class="ri" onclick="choose(${i})">${x.display_name}</div>`).join(''):'<div class="ri" style="color:#5f6368">No results</div>';
+    }catch(e){ $('res').innerHTML='<div class="ri" style="color:#5f6368">Search failed</div>'; }
+  },500);
+}
+function choose(i){
+  const x=window._res[i], a=x.address||{};
+  const near=a.neighbourhood||a.quarter||a.suburb||a.city_district||x.name||'';
+  const city=a.city||a.town||a.village||a.municipality||'';
+  const name=[near,city].filter((v,j,arr)=>v&&arr.indexOf(v)===j).join(', ')||x.display_name.split(',')[0];
+  localStorage.setItem(PICK,JSON.stringify({lat:(+x.lat).toFixed(5),lon:(+x.lon).toFixed(5),name}));
+  closePicker(); $('place').textContent='📌 '+name; start();
 }
 start();
 document.addEventListener('visibilitychange',()=>{ if(!document.hidden) start(); });
