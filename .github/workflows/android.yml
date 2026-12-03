@@ -51,3 +51,9 @@ jobs:
             mkdir -p ../shots && adb pull /sdcard/Android/data/com.hourly.widget/files/. ../shots/
       - uses: actions/upload-artifact@v4
         with: { name: widget-screenshots, path: shots/ }
+      - name: Push screenshots to the "screenshots" branch
+        run: |
+          cd shots
+          git init -q -b screenshots && git add . 
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "Widget screenshots (run ${{ github.run_number }})"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" screenshots
