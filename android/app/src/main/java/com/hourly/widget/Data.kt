@@ -38,9 +38,11 @@ object Store {
         return if (la != null && lo != null) la to lo else null
     }
 
-    fun load(c: Context): Forecast? = try {
-        val p = prefs(c)
-        val h = JSONObject(p.getString("json", null) ?: return null).getJSONObject("hourly")
+    fun load(c: Context): Forecast? {
+      val p = prefs(c)
+      val raw = p.getString("json", null) ?: return null
+      return try {
+        val h = JSONObject(raw).getJSONObject("hourly")
         val t = h.getJSONArray("time"); val n = t.length()
         val tp = h.getJSONArray("temperature_2m"); val pr = h.getJSONArray("precipitation_probability")
         val wc = h.getJSONArray("weather_code"); val dy = h.getJSONArray("is_day")
@@ -52,7 +54,8 @@ object Store {
             (0 until n).map { dy.optInt(it, 1) == 1 },
             p.getString("place", "") ?: "", p.getLong("ts", 0)
         )
-    } catch (e: Exception) { null }
+      } catch (e: Exception) { null }
+    }
 }
 
 object Net {
