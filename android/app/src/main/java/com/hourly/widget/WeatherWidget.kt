@@ -23,14 +23,15 @@ class WeatherWidget : AppWidgetProvider() {
         fun renderAll(ctx: Context) {
             val m = AppWidgetManager.getInstance(ctx)
             m.getAppWidgetIds(ComponentName(ctx, WeatherWidget::class.java)).forEach { render(ctx, m, it) }
+            m.getAppWidgetIds(ComponentName(ctx, SlimWidget::class.java)).forEach { render(ctx, m, it, true) }
         }
 
-        fun render(ctx: Context, m: AppWidgetManager, id: Int) {
+        fun render(ctx: Context, m: AppWidgetManager, id: Int, slim: Boolean = false) {
             val o = m.getAppWidgetOptions(id)
             val w = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH).takeIf { it > 0 } ?: 320
-            val h = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT).takeIf { it > 0 } ?: 200
+            val h = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT).takeIf { it > 0 } ?: if (slim) 70 else 200
             val rv = RemoteViews(ctx.packageName, R.layout.widget)
-            rv.setImageViewBitmap(R.id.img, Render.draw(ctx, w, h, Store.load(ctx)))
+            rv.setImageViewBitmap(R.id.img, if (slim) Render.drawSlim(ctx, w, h, Store.load(ctx)) else Render.draw(ctx, w, h, Store.load(ctx)))
             val open = PendingIntent.getActivity(ctx, 0, Intent(Intent.ACTION_VIEW, Uri.parse(SITE)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
             rv.setOnClickPendingIntent(R.id.img, open)
@@ -49,6 +50,14 @@ class WeatherWidget : AppWidgetProvider() {
                 OneTimeWorkRequestBuilder<RefreshWorker>().setConstraints(net).build())
         }
     }
+}
+
+class SlimWidget : AppWidgetProvider() {
+    override fun onUpdate(ctx: Context, mgr: AppWidgetManager, ids: IntArray) {
+        WeatherWidget.renderAll(ctx); WeatherWidget.schedule(ctx); WeatherWidget.refreshNow(ctx)
+    }
+    override fun onAppWidgetOptionsChanged(ctx: Context, mgr: AppWidgetManager, id: Int, opts: Bundle) = WeatherWidget.render(ctx, mgr, id, true)
+    override fun onEnabled(ctx: Context) = WeatherWidget.schedule(ctx)
 }
 
 class RefreshWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {

@@ -29,6 +29,10 @@ class RenderShot {
             val b = Render.draw(ctx, w, h, f)
             File(out, "widget_${w}x$h.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
         }
+        for ((w, h) in listOf(330 to 70, 330 to 55, 400 to 80)) {
+            val b = Render.drawSlim(ctx, w, h, f)
+            File(out, "slim_${w}x$h.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        }
         File(out, "widget_empty.png").outputStream().use { Render.draw(ctx, 330, 170, null).compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 }

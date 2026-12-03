@@ -38,6 +38,11 @@ class MainActivity : Activity() {
             if (m != null && m.isRequestPinAppWidgetSupported) m.requestPinAppWidget(ComponentName(this, WeatherWidget::class.java), null, null)
             else status.text = "Long-press your home screen → Widgets → Hourly"
         })
+        col.addView(button("Add 1-row widget (4×1)") {
+            val m = getSystemService(AppWidgetManager::class.java)
+            if (m != null && m.isRequestPinAppWidgetSupported) m.requestPinAppWidget(ComponentName(this, SlimWidget::class.java), null, null)
+            else status.text = "Long-press your home screen → Widgets → Hourly"
+        })
         col.addView(button("Refresh now") { WeatherWidget.refreshNow(this); status.text = "Refreshing…" })
         col.addView(button("Open full forecast") { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(SITE))) })
         col.addView(text("\nOn step 2, open Permissions → Location → “Allow all the time”, and keep “Use precise location” on.", 13f, 0xFF9AA0A6.toInt()))
