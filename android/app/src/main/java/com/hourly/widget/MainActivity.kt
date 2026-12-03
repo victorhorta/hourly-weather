@@ -38,7 +38,7 @@ class MainActivity : Activity() {
             if (m != null && m.isRequestPinAppWidgetSupported) m.requestPinAppWidget(ComponentName(this, WeatherWidget::class.java), null, null)
             else status.text = "Long-press your home screen → Widgets → Hourly"
         })
-        col.addView(button("Add 1-row widget (4×1)") {
+        col.addView(button("Add 1-row widget (4×1 — resize down to 3×1 or 2×1)") {
             val m = getSystemService(AppWidgetManager::class.java)
             if (m != null && m.isRequestPinAppWidgetSupported) m.requestPinAppWidget(ComponentName(this, SlimWidget::class.java), null, null)
             else status.text = "Long-press your home screen → Widgets → Hourly"

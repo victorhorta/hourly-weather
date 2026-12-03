@@ -18,11 +18,23 @@
             </intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_info" />
         </receiver>
-        <receiver android:name=".SlimWidget" android:exported="true" android:label="Hourly weather (1 row)">
+        <receiver android:name=".SlimWidget" android:exported="true" android:label="Hourly weather 4×1">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_slim_info" />
+        </receiver>
+        <receiver android:name=".Slim3Widget" android:exported="true" android:label="Hourly weather 3×1">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_slim3_info" />
+        </receiver>
+        <receiver android:name=".Slim2Widget" android:exported="true" android:label="Hourly weather 2×1">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_slim2_info" />
         </receiver>
     </application>
 </manifest>

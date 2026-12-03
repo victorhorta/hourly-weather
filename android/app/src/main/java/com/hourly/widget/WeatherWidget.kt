@@ -23,7 +23,8 @@ class WeatherWidget : AppWidgetProvider() {
         fun renderAll(ctx: Context) {
             val m = AppWidgetManager.getInstance(ctx)
             m.getAppWidgetIds(ComponentName(ctx, WeatherWidget::class.java)).forEach { render(ctx, m, it) }
-            m.getAppWidgetIds(ComponentName(ctx, SlimWidget::class.java)).forEach { render(ctx, m, it, true) }
+            for (k in listOf(SlimWidget::class.java, Slim3Widget::class.java, Slim2Widget::class.java))
+                m.getAppWidgetIds(ComponentName(ctx, k)).forEach { render(ctx, m, it, true) }
         }
 
         fun render(ctx: Context, m: AppWidgetManager, id: Int, slim: Boolean = false) {
@@ -52,13 +53,16 @@ class WeatherWidget : AppWidgetProvider() {
     }
 }
 
-class SlimWidget : AppWidgetProvider() {
+open class SlimWidget : AppWidgetProvider() {
     override fun onUpdate(ctx: Context, mgr: AppWidgetManager, ids: IntArray) {
         WeatherWidget.renderAll(ctx); WeatherWidget.schedule(ctx); WeatherWidget.refreshNow(ctx)
     }
     override fun onAppWidgetOptionsChanged(ctx: Context, mgr: AppWidgetManager, id: Int, opts: Bundle) = WeatherWidget.render(ctx, mgr, id, true)
     override fun onEnabled(ctx: Context) = WeatherWidget.schedule(ctx)
 }
+
+class Slim3Widget : SlimWidget()
+class Slim2Widget : SlimWidget()
 
 class RefreshWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
     override suspend fun doWork(): Result {

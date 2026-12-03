@@ -103,7 +103,7 @@ object Render {
     // One-row (4x1) layout: school ranges stacked on the left, hourly strip with curve on the right.
     fun drawSlim(ctx: Context, wDp: Int, hDp: Int, f: Forecast?): Bitmap {
         val d = ctx.resources.displayMetrics.density
-        val W = (wDp * d).toInt().coerceIn(150, 1600); val H = (hDp * d).toInt().coerceIn(40, 400)
+        val W = (wDp * d).toInt().coerceIn(90, 1600); val H = (hDp * d).toInt().coerceIn(40, 400)
         val bmp = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888); val c = Canvas(bmp)
         fun p(size: Float, color: Int, bold: Boolean = false, align: Paint.Align = Paint.Align.LEFT) =
             Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = size * d; this.color = color; textAlign = align
@@ -133,7 +133,7 @@ object Render {
         var s = f.time.indexOfFirst { !it.isAfter(now) && it.plusHours(1).isAfter(now) }
         if (s < 0) s = max(0, f.time.indexOfFirst { it.isAfter(now) })
         val avail = W - sx - pad
-        val n = min((avail / (30 * d)).toInt().coerceIn(3, 14), f.time.size - s)
+        val n = min((avail / (27 * d)).toInt().coerceIn(1, 14), f.time.size - s)
         if (n <= 0) return bmp
         val colW = avail / n
         val top = pad + 9 * d
