@@ -72,7 +72,7 @@ object Render {
         if (n <= 0) return bmp
         val colW = (W - 2 * pad) / n
         val pillH = 12 * d; val pillY = H - pad - pillH + 2 * d
-        val gTop = y + 30 * d + 11 * d; val gBot = max(gTop + 8 * d, pillY - 6 * d)
+        val gTop = y + 30 * d + 16 * d; val gBot = max(gTop + 8 * d, pillY - 6 * d)
         val temps = (s until s + n).map { f.temp[it] }; val lo = temps.min(); val hi = temps.max(); val span = max(hi - lo, 1.0)
         val pts = temps.mapIndexed { i, t -> PointF(pad + colW * (i + 0.5f), (gTop + (hi - t) / span * (gBot - gTop)).toFloat()) }
         for (i in 0 until n) {
