@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0f1115">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg">
+<title>Hourly</title>
+<style>
+  :root{color-scheme:dark}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font:14px/1.2 system-ui,-apple-system,Roboto,sans-serif;background:#0f1115;color:#e8eaed;
+       min-height:100vh;display:flex;flex-direction:column}
+  header{display:flex;justify-content:space-between;align-items:baseline;padding:16px 16px 8px}
+  #place{font-weight:600;font-size:15px}
+  #now{font-size:12px;color:#9aa0a6}
+  #list{flex:1;overflow-x:auto;overflow-y:hidden;padding:0 0 16px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+  #list::-webkit-scrollbar{display:none}
+  .strip{position:relative}
+  .cols{display:flex}
+  .col{width:40px;flex:none;display:flex;flex-direction:column;align-items:center;padding-top:22px;border-left:1px solid transparent}
+  .col.d0{border-left-color:#2a2f3a}
+  .col.cur{background:#1c2029;border-radius:12px}
+  .dl{position:absolute;top:2px;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#8ab4f8;white-space:nowrap;padding-left:6px}
+  .t{color:#9aa0a6;font-size:12px;font-variant-numeric:tabular-nums}
+  .col.cur .t{color:#e8eaed;font-weight:600}
+  .i{font-size:18px;margin:8px 0 0}
+  .gap{height:150px}
+  .p{font-size:11px;color:#5f6368;margin-top:6px;font-variant-numeric:tabular-nums}
+  .p.wet{color:#8ab4f8}.p.vwet{color:#4fa3ff;font-weight:600}
+  .bar{width:12px;background:#4fa3ff;opacity:.35;border-radius:3px 3px 0 0;margin-top:4px}
+  .bw{height:40px;display:flex;align-items:flex-end}
+  svg.g{position:absolute;left:0;pointer-events:none}
+  svg.g text{fill:#e8eaed;font:600 12px system-ui,Roboto,sans-serif;text-anchor:middle;font-variant-numeric:tabular-nums}
+  #school{display:flex;gap:8px;padding:4px 16px 12px}
+  .sw{flex:1;background:#1c2029;border-radius:12px;padding:10px 12px}
+  .sl{font-size:11px;color:#9aa0a6;letter-spacing:.04em}
+  .sv{font-size:20px;font-weight:600;margin-top:4px;font-variant-numeric:tabular-nums}
+  .sv .lo{color:#8ab4f8}.sv .hi{color:#fbbc04}.sv .sep{color:#5f6368;font-weight:400;margin:0 4px}
+  #msg{padding:40px 16px;text-align:center;color:#9aa0a6}
+  button{background:#1c2029;color:#e8eaed;border:0;border-radius:8px;padding:8px 14px;margin-top:12px;font:inherit}
+</style>
+</head>
+<body>
+<header><div><div id="place">Locating…</div><div id="day" style="font-size:12px;color:#8ab4f8;margin-top:3px"></div></div><div id="now"></div></header>
+<div id="school"></div>
+<div id="list"><div id="msg">Loading forecast…</div></div>
+<script>
+const ICON = c => c===0?'☀️':c<=2?'🌤️':c===3?'☁️':c<=48?'🌫️':c<=57?'🌦️':c<=67?'🌧️':c<=77?'🌨️':c<=82?'🌧️':c<=86?'🌨️':'⛈️';
+const NIGHT = c => c===0?'🌙':c<=2?'☁️':ICON(c);
+const $ = id => document.getElementById(id);
+const CACHE='hw-cache';
+
+function render(d, place){
+  const h=d.hourly, now=Date.now(), W=40, TOP=80, GH=150;
+  // anchor at midnight of today (first hour of the day)
+  const today=new Date(); today.setHours(0,0,0,0);
+  let start=h.time.findIndex(t=>new Date(t)>=today); if(start<0) start=0;
+  const end=Math.min(start+72,h.time.length), n=end-start;
+  let cur=h.time.findIndex(t=>new Date(t).getTime()>now-3600e3); if(cur<start) cur=start;
+  const temps=h.temperature_2m.slice(start,end), lo=Math.min(...temps), hi=Math.max(...temps), span=Math.max(hi-lo,1);
+  const y=v=>22+(hi-v)/span*(GH-44);
+  const fmtDay=new Intl.DateTimeFormat(undefined,{weekday:'short',day:'numeric',month:'short'});
+  const tm=new Date(today.getTime()+864e5).toDateString();
+  let cols='',labels='',pts=[];
+  for(let k=start;k<end;k++){
+    const i=k-start, dt=new Date(h.time[k]), hr=dt.getHours();
+    const p=h.precipitation_probability[k]??0, c=h.weather_code[k];
+    if(hr===0||i===0){
+      const ds=dt.toDateString();
+      labels+=`<div class="dl" style="left:${i*W}px">${ds===today.toDateString()?'Today':ds===tm?'Tomorrow':fmtDay.format(dt)}</div>`;
+    }
+    cols+=`<div class="col${hr===0&&i>0?' d0':''}${k===cur?' cur':''}"><span class="t">${k===cur?'Now':String(hr).padStart(2,'0')+'h'}</span>`+
+      `<span class="i">${h.is_day[k]?ICON(c):NIGHT(c)}</span><div class="gap"></div>`+
+      `<div class="bw"><div class="bar" style="height:${Math.max(p*0.4,1)}px"></div></div>`+
+      `<span class="p ${p>=60?'vwet':p>=20?'wet':''}">${p}%</span></div>`;
+    pts.push([i*W+W/2,y(h.temperature_2m[k]),Math.round(h.temperature_2m[k])]);
+  }
+  const path=pts.map((q,j)=>(j?'L':'M')+q[0].toFixed(1)+' '+q[1].toFixed(1)).join('');
+  const svg=`<svg class="g" style="top:${TOP}px" width="${n*W}" height="${GH}">`+
+    `<path d="${path}" fill="none" stroke="#fbbc04" stroke-width="2" stroke-linejoin="round"/>`+
+    pts.map(q=>`<circle cx="${q[0]}" cy="${q[1]}" r="3.5" fill="#0f1115" stroke="#fbbc04" stroke-width="2"/><text x="${q[0]}" y="${q[1]-9}">${q[2]}°</text>`).join('')+`</svg>`;
+  // School windows for tomorrow: 07:30–12:00 (hours 7–12) and 12:00–18:00 (hours 12–18)
+  const win=(a,b)=>{const v=[];h.time.forEach((t,k)=>{const x=new Date(t);if(x.toDateString()===tm&&x.getHours()>=a&&x.getHours()<=b)v.push(h.temperature_2m[k]);});
+    return v.length?`<span class="lo">${Math.round(Math.min(...v))}°</span><span class="sep">/</span><span class="hi">${Math.round(Math.max(...v))}°</span>`:'–';};
+  $('school').innerHTML=`<div class="sw"><div class="sl">TOMORROW · 7:30–12:00</div><div class="sv">${win(7,12)}</div></div>`+
+    `<div class="sw"><div class="sl">TOMORROW · 12:00–18:00</div><div class="sv">${win(12,18)}</div></div>`;
+  $('list').innerHTML=`<div class="strip" style="width:${n*W}px">${labels}<div class="cols">${cols}</div>${svg}</div>`;
+  const days=[];for(let k=start;k<end;k++){const dt=new Date(h.time[k]),ds=dt.toDateString();days.push(ds===today.toDateString()?'Today':ds===tm?'Tomorrow':fmtDay.format(dt));}
+  $('list').onscroll=()=>{$('day').textContent=days[Math.min(n-1,Math.floor(($('list').scrollLeft+W)/W))];};
+  $('list').scrollLeft=Math.max(0,(cur-start)*W-W);
+  $('list').onscroll();
+  $('place').textContent=place||'Current location';
+  $('now').textContent='Updated '+new Date(d._ts||now).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
+}
+
+async function load(lat,lon){
+  // Open-Meteo returns local time strings without zone; using timezone=auto + parsing as local works since phone is in that zone.
+  const u=`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&hourly=temperature_2m,precipitation_probability,weather_code,is_day&timezone=auto&forecast_days=3`;
+  const d=await (await fetch(u)).json(); d._ts=Date.now();
+  let place='';
+  try{
+    const g=await (await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&zoom=10&lat=${lat}&lon=${lon}`)).json();
+    const a=g.address||{}; place=a.city||a.town||a.village||a.suburb||a.county||'';
+  }catch(e){}
+  localStorage.setItem(CACHE,JSON.stringify({d,place,lat,lon}));
+  render(d,place);
+}
+
+function fail(m){ $('list').innerHTML=`<div id="msg">${m}<br><button onclick="start()">Retry</button></div>`; }
+
+function start(){
+  const c=JSON.parse(localStorage.getItem(CACHE)||'null');
+  if(c) render(c.d,c.place);           // instant view from cache
+  if(!navigator.geolocation){ c?load(c.lat,c.lon):fail('Location not supported'); return; }
+  navigator.geolocation.getCurrentPosition(
+    p=>load(p.coords.latitude.toFixed(3),p.coords.longitude.toFixed(3)).catch(()=>c||fail('Could not load forecast')),
+    ()=>c?load(c.lat,c.lon).catch(()=>{}):fail('Allow location access to see your forecast'),
+    {enableHighAccuracy:false,timeout:10000,maximumAge:15*60e3});
+}
+start();
+document.addEventListener('visibilitychange',()=>{ if(!document.hidden) start(); });
+if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+</script>
+</body>
+</html>
