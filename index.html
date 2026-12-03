@@ -28,7 +28,12 @@
   .i{font-size:18px;margin:8px 0 0}
   .gap{height:150px}
   .p{font-size:11px;color:#5f6368;margin-top:6px;font-variant-numeric:tabular-nums}
-  .p.wet{color:#8ab4f8}.p.vwet{color:#4fa3ff;font-weight:600}
+  .p{border-radius:6px;padding:2px 0;width:34px;text-align:center;margin-top:10px}
+  .p.r0{color:#5f6368}
+  .p.r1{color:#a8c7fa}
+  .p.r2{color:#0f1115;background:#a8c7fa;font-weight:600}
+  .p.r3{color:#fff;background:#4285f4;font-weight:600}
+  .p.r4{color:#fff;background:#1a46b8;font-weight:700}
   .bar{width:12px;background:#4fa3ff;opacity:.35;border-radius:3px 3px 0 0;margin-top:4px}
   .bw{height:40px;display:flex;align-items:flex-end}
   svg.g{position:absolute;left:0;pointer-events:none}
@@ -50,7 +55,7 @@
 </style>
 </head>
 <body>
-<header><div><div id="place" onclick="openPicker()">📍 Locating…</div><div id="day" style="font-size:12px;color:#8ab4f8;margin-top:3px"></div></div><div id="now"></div></header>
+<header><div><div id="place" onclick="openPicker()">📍 Locating…</div><div id="day" style="font-size:12px;color:#8ab4f8;margin-top:3px"></div></div><div style="text-align:right"><div id="date" style="font-weight:600;font-size:15px"></div><div id="now"></div></div></header>
 <div id="pick" onclick="if(event.target===this)closePicker()">
   <div class="pk">
     <button class="gps" onclick="useGps()">📍 Use my current location</button>
@@ -87,8 +92,7 @@ function render(d, place){
     }
     cols+=`<div class="col${hr===0&&i>0?' d0':''}${k===cur?' cur':''}"><span class="t">${k===cur?'Now':String(hr).padStart(2,'0')+'h'}</span>`+
       `<span class="i">${h.is_day[k]?ICON(c):NIGHT(c)}</span><div class="gap"></div>`+
-      `<div class="bw"><div class="bar" style="height:${Math.max(p*0.4,1)}px"></div></div>`+
-      `<span class="p ${p>=60?'vwet':p>=20?'wet':''}">${p}%</span></div>`;
+            `<span class="p r${p<10?0:p<30?1:p<50?2:p<70?3:4}">${p}%</span></div>`;
     pts.push([i*W+W/2,y(h.temperature_2m[k]),Math.round(h.temperature_2m[k])]);
   }
   const path=pts.map((q,j)=>(j?'L':'M')+q[0].toFixed(1)+' '+q[1].toFixed(1)).join('');
@@ -96,16 +100,18 @@ function render(d, place){
     `<path d="${path}" fill="none" stroke="#fbbc04" stroke-width="2" stroke-linejoin="round"/>`+
     pts.map(q=>`<circle cx="${q[0]}" cy="${q[1]}" r="3.5" fill="#0f1115" stroke="#fbbc04" stroke-width="2"/><text x="${q[0]}" y="${q[1]-9}">${q[2]}°</text>`).join('')+`</svg>`;
   // School windows for tomorrow: 07:30–12:00 (hours 7–12) and 12:00–18:00 (hours 12–18)
-  const win=(a,b)=>{const v=[];h.time.forEach((t,k)=>{const x=new Date(t);if(x.toDateString()===tm&&x.getHours()>=a&&x.getHours()<=b)v.push(h.temperature_2m[k]);});
+  const sd=new Date().getHours()<10?today.toDateString():tm, sl=sd===tm?'TOMORROW':'TODAY';
+  const win=(a,b)=>{const v=[];h.time.forEach((t,k)=>{const x=new Date(t);if(x.toDateString()===sd&&x.getHours()>=a&&x.getHours()<=b)v.push(h.temperature_2m[k]);});
     return v.length?`<span class="lo">${Math.round(Math.min(...v))}°</span><span class="sep">/</span><span class="hi">${Math.round(Math.max(...v))}°</span>`:'–';};
-  $('school').innerHTML=`<div class="sw"><div class="sl">TOMORROW · 7:30–12:00</div><div class="sv">${win(7,12)}</div></div>`+
-    `<div class="sw"><div class="sl">TOMORROW · 12:00–18:00</div><div class="sv">${win(12,18)}</div></div>`;
+  $('school').innerHTML=`<div class="sw"><div class="sl">${sl} · 7:30–12:00</div><div class="sv">${win(7,12)}</div></div>`+
+    `<div class="sw"><div class="sl">${sl} · 12:00–18:00</div><div class="sv">${win(12,18)}</div></div>`;
   $('list').innerHTML=`<div class="strip" style="width:${n*W}px">${labels}<div class="cols">${cols}</div>${svg}</div>`;
   const days=[];for(let k=start;k<end;k++){const dt=new Date(h.time[k]),ds=dt.toDateString();days.push(ds===today.toDateString()?'Today':ds===tm?'Tomorrow':fmtDay.format(dt));}
   $('list').onscroll=()=>{$('day').textContent=days[Math.min(n-1,Math.floor(($('list').scrollLeft+W)/W))];};
   $('list').scrollLeft=Math.max(0,(cur-start)*W-W);
   $('list').onscroll();
   $('place').innerHTML=place||'Current location';
+  $('date').textContent=new Date().toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short'});
   $('now').textContent='Updated '+new Date(d._ts||now).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
 }
 
