@@ -26,7 +26,7 @@
   .t{color:#9aa0a6;font-size:12px;font-variant-numeric:tabular-nums}
   .col.cur .t{color:#e8eaed;font-weight:600}
   .i{font-size:18px;margin:8px 0 0}
-  .gap{height:150px}
+  .gap{height:100px}
   .p{font-size:11px;color:#5f6368;margin-top:6px;font-variant-numeric:tabular-nums}
   .p{border-radius:6px;padding:2px 0;width:34px;text-align:center;margin-top:10px}
   .p.r0{color:#5f6368}
@@ -45,6 +45,7 @@
   .gps{width:100%;margin:0 0 10px;background:#8ab4f8;color:#0f1115;font-weight:600;padding:10px}
   #q{width:100%;padding:10px;border-radius:8px;border:1px solid #2a2f3a;background:#0f1115;color:#e8eaed;font:inherit}
   .ri{padding:10px 4px;border-bottom:1px solid #2a2f3a;font-size:13px;color:#e8eaed}
+  #day{font-size:15px;font-weight:600;color:#8ab4f8;padding:2px 16px 0}
   #school{display:flex;gap:8px;padding:4px 16px 12px}
   .sw{flex:1;background:#1c2029;border-radius:12px;padding:10px 12px}
   .sl{font-size:11px;color:#9aa0a6;letter-spacing:.04em}
@@ -55,7 +56,7 @@
 </style>
 </head>
 <body>
-<header><div><div id="place" onclick="openPicker()">📍 Locating…</div><div id="day" style="font-size:12px;color:#8ab4f8;margin-top:3px"></div></div><div style="text-align:right"><div id="date" style="font-weight:600;font-size:15px"></div><div id="now"></div></div></header>
+<header><div><div id="place" onclick="openPicker()">📍 Locating…</div></div><div style="text-align:right"><div id="date" style="font-weight:600;font-size:15px"></div><div id="now"></div></div></header>
 <div id="pick" onclick="if(event.target===this)closePicker()">
   <div class="pk">
     <button class="gps" onclick="useGps()">📍 Use my current location</button>
@@ -64,6 +65,7 @@
   </div>
 </div>
 <div id="school"></div>
+<div id="day"></div>
 <div id="list"><div id="msg">Loading forecast…</div></div>
 <script>
 const ICON = c => c===0?'☀️':c<=2?'🌤️':c===3?'☁️':c<=48?'🌫️':c<=57?'🌦️':c<=67?'🌧️':c<=77?'🌨️':c<=82?'🌧️':c<=86?'🌨️':'⛈️';
@@ -72,7 +74,7 @@ const $ = id => document.getElementById(id);
 const CACHE='hw-cache';
 
 function render(d, place){
-  const h=d.hourly, now=Date.now(), W=40, TOP=80, GH=150;
+  const h=d.hourly, now=Date.now(), W=40, TOP=80, GH=100;
   // anchor at midnight of today (first hour of the day)
   const today=new Date(); today.setHours(0,0,0,0);
   let start=h.time.findIndex(t=>new Date(t)>=today); if(start<0) start=0;
@@ -106,9 +108,14 @@ function render(d, place){
   $('school').innerHTML=`<div class="sw"><div class="sl">${sl} · 7:30–12:00</div><div class="sv">${win(7,12)}</div></div>`+
     `<div class="sw"><div class="sl">${sl} · 12:00–18:00</div><div class="sv">${win(12,18)}</div></div>`;
   $('list').innerHTML=`<div class="strip" style="width:${n*W}px">${labels}<div class="cols">${cols}</div>${svg}</div>`;
-  const days=[];for(let k=start;k<end;k++){const dt=new Date(h.time[k]),ds=dt.toDateString();days.push(ds===today.toDateString()?'Today':ds===tm?'Tomorrow':fmtDay.format(dt));}
-  $('list').onscroll=()=>{$('day').textContent=days[Math.min(n-1,Math.floor(($('list').scrollLeft+W)/W))];};
-  $('list').scrollLeft=Math.max(0,(cur-start)*W-W);
+  const md=new Intl.DateTimeFormat(undefined,{month:'short',day:'numeric'}), wd=new Intl.DateTimeFormat(undefined,{weekday:'long'});
+  const days=[];for(let k=start;k<end;k++){const dt=new Date(h.time[k]),ds=dt.toDateString();
+    days.push((ds===today.toDateString()?'Today':ds===tm?'Tomorrow':wd.format(dt))+' · '+md.format(dt));}
+  const L=$('list');
+  // title follows the first fully visible column: it switches once the next day fills the screen from the left
+  L.onscroll=()=>{$('day').textContent=days[Math.min(n-1,Math.ceil(L.scrollLeft/W-0.05))];};
+  const go=()=>{L.scrollLeft=Math.max(0,(cur-start-1)*W);L.onscroll();};
+  go(); requestAnimationFrame(go);
   $('list').onscroll();
   $('place').innerHTML=place||'Current location';
   $('date').textContent=new Date().toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short'});
